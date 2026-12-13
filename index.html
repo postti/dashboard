@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0f1a" />
+  <title>Tableau de bord familial</title>
+  <style>
+    :root {
+      --bg-overlay: rgba(8, 13, 24, 0.69);
+      --card-bg: rgba(12, 20, 36, 0.76);
+      --card-border: rgba(255, 255, 255, 0.17);
+      --text-main: #f8fafc;
+      --text-soft: #e2e8f0;
+      --text-muted: #cbd5e1;
+      --cal1: #38bdf8;
+      --cal2: #f59e0b;
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text-main);
+      background: #0a0f1a;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body { height: 100vh; height: 100dvh; overflow: hidden; }
+
+    .slideshow { position: fixed; inset: 0; z-index: 0; background: linear-gradient(135deg, #17243b, #090e19); }
+    .slide {
+      position: absolute; inset: 0; background-size: cover; background-position: center;
+      opacity: 0; transform: scale(1.025);
+      transition: opacity 1.8s ease-in-out, transform 12s ease-out;
+    }
+    .slide.active { opacity: 1; transform: scale(1); }
+    .backdrop-scrim {
+      position: fixed; inset: 0; z-index: 1;
+      background: var(--bg-overlay);
+      backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    }
+
+    .dashboard {
+      position: relative; z-index: 2; width: 100%; height: 100%;
+      padding: clamp(10px, 1.5vw, 24px);
+      display: grid;
+      grid-template-columns: minmax(0, .88fr) minmax(0, 1.62fr) minmax(0, 1.18fr);
+      gap: clamp(10px, 1.25vw, 20px);
+      align-items: stretch;
+    }
+
+    .panel {
+      min-width: 0; min-height: 0;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: clamp(14px, 1.55vw, 24px);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 35px rgba(0,0,0,.14);
+    }
+
+    /* Horloge et mémo du foyer */
+    .clock-panel { justify-content: flex-start; gap: 9px; }
+    .time-now {
+      font-size: clamp(3.2rem, 7.3vw, 7.3rem); font-weight: 750;
+      line-height: .98; letter-spacing: -.055em; white-space: nowrap;
+      text-shadow: 0 2px 18px rgba(0,0,0,.48);
+    }
+    .day-name {
+      font-size: clamp(1.45rem, 2.45vw, 2.55rem); font-weight: 700;
+      text-transform: capitalize; margin-top: 8px;
+    }
+    .date-full { font-size: clamp(1rem, 1.55vw, 1.55rem); color: var(--text-soft); font-weight: 500; }
+    .home-note {
+      margin-top: auto; padding: clamp(13px, 1.3vw, 20px);
+      border: 1px solid rgba(255,255,255,.13); border-radius: 17px;
+      background: rgba(255,255,255,.075);
+    }
+    .note-heading {
+      font-size: clamp(.78rem, 1vw, 1rem); color: var(--text-muted);
+      font-weight: 750; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 8px;
+    }
+    .note-text { font-size: clamp(1rem, 1.55vw, 1.45rem); line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+    .note-hint { margin-top: 9px; color: var(--text-muted); font-size: clamp(.72rem, .9vw, .9rem); }
+
+    /* Météo */
+    .weather-panel { gap: clamp(12px, 1.4vw, 20px); justify-content: flex-start; }
+    .weather-today {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; min-height: 0;
+    }
+    .weather-main { display: flex; align-items: center; gap: clamp(8px, 1.4vw, 20px); min-width: 0; }
+    .weather-icon { font-size: clamp(2.7rem, 5vw, 5rem); line-height: 1; }
+    .weather-temp-main { font-size: clamp(3rem, 5.7vw, 5.8rem); font-weight: 750; line-height: 1; letter-spacing: -.05em; }
+    .weather-meta { text-align: right; min-width: 0; }
+    .weather-minmax { font-size: clamp(.95rem, 1.45vw, 1.45rem); font-weight: 750; }
+    .weather-desc { font-size: clamp(.85rem, 1.25vw, 1.2rem); color: var(--text-soft); margin-top: 4px; }
+    .section-label {
+      font-size: clamp(.78rem, 1vw, 1rem); font-weight: 800;
+      text-transform: uppercase; letter-spacing: .075em; color: var(--text-muted);
+      margin-bottom: 9px;
+    }
+    .hourly-block, .weekly-block { min-width: 0; }
+    .hourly-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(5px, .75vw, 11px); }
+    .hour-card {
+      min-width: 0; min-height: clamp(92px, 10.2vh, 126px);
+      padding: clamp(7px, .85vw, 13px) 3px;
+      border-radius: 13px; text-align: center;
+      background: rgba(255,255,255,.075);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: clamp(3px, .55vh, 7px);
+    }
+    .h-time { font-size: clamp(.72rem, 1.05vw, 1.08rem); font-weight: 650; color: var(--text-soft); white-space: nowrap; }
+    .h-icon { font-size: clamp(1.35rem, 2.1vw, 2rem); line-height: 1.1; }
+    .h-temp { font-size: clamp(1rem, 1.55vw, 1.55rem); font-weight: 800; }
+    .weekly-block { margin-top: auto; }
+    .weekly-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(5px, .7vw, 10px); }
+    .day-row {
+      min-width: 0; padding: clamp(8px, .9vw, 13px) 4px;
+      border-radius: 12px; background: rgba(255,255,255,.06);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 5px; text-align: center;
+    }
+    .d-name { font-size: clamp(.72rem, 1.05vw, 1.03rem); font-weight: 750; text-transform: capitalize; }
+    .d-icon { font-size: clamp(1.2rem, 1.9vw, 1.8rem); line-height: 1.15; }
+    .d-temps { font-size: clamp(.7rem, .98vw, 1rem); font-weight: 750; color: var(--text-soft); white-space: nowrap; }
+
+    /* Agendas */
+    .calendar-panel { justify-content: flex-start; gap: clamp(10px, 1.15vw, 17px); }
+    .cal-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; }
+    .cal-title { font-size: clamp(1.35rem, 2vw, 2rem); font-weight: 800; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: clamp(.78rem, 1vw, 1rem); font-weight: 700; color: var(--text-soft); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+    .event-list { display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+    .event-item { padding: clamp(10px, 1vw, 15px); border-radius: 13px; background: rgba(255,255,255,.075); border-left: 5px solid var(--cal1); min-width: 0; }
+    .event-item.cal2 { border-left-color: var(--cal2); }
+    .event-time { font-size: clamp(.78rem, 1.05vw, 1rem); font-weight: 650; color: var(--text-soft); margin-bottom: 4px; }
+    .event-summary { font-size: clamp(.98rem, 1.35vw, 1.3rem); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+    .empty-msg, .calendar-warning { color: var(--text-soft); font-size: clamp(.9rem, 1.15vw, 1.1rem); line-height: 1.45; padding: 8px 2px; }
+    .calendar-warning { color: #fde68a; }
+    .updated-at { margin-top: auto; color: rgba(226,232,240,.7); font-size: .75rem; text-align: right; }
+
+    @media (max-width: 950px) and (orientation: landscape) {
+      .dashboard { grid-template-columns: minmax(0,.82fr) minmax(0,1.45fr) minmax(0,1.15fr); gap: 9px; padding: 10px; }
+      .panel { padding: 12px; border-radius: 17px; }
+      .weather-panel { gap: 9px; }
+      .hour-card { min-height: 78px; }
+      .event-list { gap: 7px; }
+    }
+
+    @media (orientation: portrait) {
+      body { height: auto; min-height: 100%; overflow: auto; }
+      .dashboard {
+        height: auto; min-height: 100svh;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+        gap: 12px; padding: 12px;
+      }
+      .panel { padding: 16px; border-radius: 18px; }
+      .clock-panel { min-height: 205px; }
+      .time-now { font-size: clamp(4.2rem, 17vw, 7rem); }
+      .day-name { font-size: clamp(1.8rem, 7vw, 2.5rem); }
+      .date-full { font-size: clamp(1rem, 4vw, 1.4rem); }
+      .home-note { margin-top: 18px; }
+      .note-text { font-size: 1.12rem; }
+      .weather-panel { min-height: 410px; gap: 16px; }
+      .weather-icon { font-size: clamp(3rem, 13vw, 4.5rem); }
+      .weather-temp-main { font-size: clamp(3.2rem, 15vw, 5rem); }
+      .weather-minmax { font-size: 1rem; }
+      .weather-desc { font-size: .92rem; }
+      .hourly-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .hour-card { min-height: 86px; }
+      .h-time { font-size: .85rem; }
+      .h-icon { font-size: 1.6rem; }
+      .h-temp { font-size: 1.25rem; }
+      .weekly-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .d-name, .d-temps { font-size: .82rem; }
+      .d-icon { font-size: 1.45rem; }
+      .calendar-panel { min-height: 300px; }
+      .cal-title { font-size: 1.55rem; }
+      .legend { font-size: .82rem; }
+      .event-summary { font-size: 1.05rem; }
+    }
+
+    @media (max-height: 440px) and (orientation: landscape) {
+      .dashboard { padding: 8px; gap: 8px; }
+      .panel { padding: 10px; }
+      .weather-panel { gap: 7px; }
+      .hour-card { min-height: 65px; padding: 5px 2px; }
+      .hourly-strip, .weekly-list { gap: 5px; }
+      .event-item { padding: 7px 9px; }
+      .event-list { gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="slideshow" id="slideshow" aria-hidden="true"></div>
+  <div class="backdrop-scrim" aria-hidden="true"></div>
+
+  <main class="dashboard">
+    <section class="panel clock-panel" aria-label="Horloge et mémo du foyer">
+      <div class="time-now" id="clockTime">--:--</div>
+      <div class="day-name" id="clockDay">---</div>
+      <div class="date-full" id="clockDate">---</div>
+
+      <div class="home-note">
+        <div class="note-heading">Mémo</div>
+        <div class="note-text" id="homeNoteText">Pensez à mettre à jour le petit mémo dans le fichier de configuration.</div>
+        <div class="note-hint">Message modifiable dans CONFIG.homeNote</div>
+      </div>
+    </section>
+
+    <section class="panel weather-panel" aria-label="Prévisions météo">
+      <div class="weather-today">
+        <div class="weather-main">
+          <div class="weather-icon" id="wIcon">⛅</div>
+          <div class="weather-temp-main" id="wTemp">--°</div>
+        </div>
+        <div class="weather-meta">
+          <div class="weather-minmax" id="wMinMax">Min --° · Max --°</div>
+          <div class="weather-desc" id="wDesc">Chargement météo…</div>
+        </div>
+      </div>
+
+      <div class="hourly-block">
+        <div class="section-label">Prochaines 12 heures</div>
+        <div class="hourly-strip" id="wHourly">
+          <div class="empty-msg">Chargement…</div>
+        </div>
+      </div>
+
+      <div class="weekly-block">
+        <div class="section-label">Les 5 prochains jours</div>
+        <div class="weekly-list" id="wWeek">
+          <div class="empty-msg">Chargement…</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel calendar-panel" aria-label="Événements des deux agendas">
+      <div class="cal-header">
+        <div class="cal-title">À venir</div>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--cal1)"></i><span id="cal1Label">Agenda 1</span></span>
+          <span><i class="dot" style="background:var(--cal2)"></i><span id="cal2Label">Agenda 2</span></span>
+        </div>
+      </div>
+      <div class="event-list" id="eventList">
+        <div class="empty-msg">Chargement des agendas…</div>
+      </div>
+      <div class="updated-at" id="calendarUpdated"></div>
+    </section>
+  </main>
+
+  <script>
+    /* =====================================================================
+       CONFIGURATION : modifiez les valeurs de cette partie uniquement.
+       ===================================================================== */
+    const CONFIG = {
+      // Coordonnées de la ville : Nantes par défaut.
+      latitude: 47.2184,
+      longitude: -1.5536,
+
+      // Photos : gardez le dossier "Photos" à côté de index.html.
+      // Sans ces fichiers, le tableau de bord fonctionne quand même sur le fond dégradé.
+      photos: [
+        "Photos/photoos (1).jpg", "Photos/photoos (2).jpg", "Photos/photoos (3).jpg",
+        "Photos/photoos (4).jpg", "Photos/photoos (5).jpg", "Photos/photoos (6).jpg",
+        "Photos/photoos (7).jpg", "Photos/photoos (8).jpg", "Photos/photoos (9).jpg",
+        "Photos/photoos (10).jpg", "Photos/photoos (11).jpg", "Photos/photoos (12).jpg",
+        "Photos/photoos (13).jpg", "Photos/photoos (14).jpg", "Photos/photoos (15).jpg",
+        "Photos/photoos (16).jpg", "Photos/photoos (17).jpg", "Photos/photoos (18).jpg",
+        "Photos/photoos (19).jpg", "Photos/photoos (20).jpg", "Photos/photoos (21).jpg",
+        "Photos/photoos (22).jpg", "Photos/photoos (23).jpg", "Photos/photoos (24).jpg",
+        "Photos/photoos (25).jpg", "Photos/photoos (26).jpg", "Photos/photoos (27).jpg",
+        "Photos/photoos (28).jpg", "Photos/photoos (29).jpg", "Photos/photoos (30).jpg",
+        "Photos/photoos (31).jpg", "Photos/photoos (32).jpg", "Photos/photoos (33).jpg",
+        "Photos/photoos (34).jpg", "Photos/photoos (35).jpg", "Photos/photoos (36).jpg",
+        "Photos/photoos (37).jpg", "Photos/photoos (38).jpg", "Photos/photoos (39).jpg",
+        "Photos/photoos (40).jpg", "Photos/photoos (41).jpg", "Photos/photoos (42).jpg",
+        "Photos/photoos (43).jpg", "Photos/photoos (44).jpg", "Photos/photoos (45).jpg",
+        "Photos/photoos (46).jpg", "Photos/photoos (47).jpg", "Photos/photoos (48).jpg",
+        "Photos/photoos (49).jpg", "Photos/photoos (50).jpg", "Photos/photoos (51).jpg",
+        "Photos/photoos (52).jpg"
+      ],
+      slideIntervalMs: 12000,
+
+      // URL de la Web App Google Apps Script (à coller après le déploiement).
+      // Elle se termine normalement par /exec
+      calendarEndpoint: "https://script.google.com/macros/s/AKfycbz7qwaenYCceaxdztAH_ndO8N_1TJ26p29KiDlGLaIsO6AmwBtKsbvKQ6aRUEvzr1i6/exec",
+
+      // Noms affichés dans la légende : ils doivent correspondre aux deux IDs du Code.gs.
+      calendar1: { name: "Théo" },
+      calendar2: { name: "Pauline" },
+      maxEventsShown: 8,
+
+      // Texte libre affiché sous l'horloge : remplacez-le par votre mémo.
+      homeNote: "Je t'aime et je trouverais un truc a afficher ici en plus."
+    };
+    /* ===================================================================== */
+
+    document.getElementById("cal1Label").textContent = CONFIG.calendar1.name;
+    document.getElementById("cal2Label").textContent = CONFIG.calendar2.name;
+    document.getElementById("homeNoteText").textContent = CONFIG.homeNote;
+
+    // HORLOGE
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clockTime").textContent = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("clockDay").textContent = now.toLocaleDateString("fr-FR", { weekday: "long" });
+      document.getElementById("clockDate").textContent = now.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // DIAPORAMA
+    function initSlideshow() {
+      const container = document.getElementById("slideshow");
+      const photos = Array.isArray(CONFIG.photos) ? CONFIG.photos : [];
+      if (!photos.length) return;
+      photos.forEach((src, index) => {
+        const slide = document.createElement("div");
+        slide.className = "slide" + (index === 0 ? " active" : "");
+        slide.style.backgroundImage = `url("${src.replace(/"/g, "")}")`;
+        container.appendChild(slide);
+      });
+      const slides = container.querySelectorAll(".slide");
+      if (slides.length < 2) return;
+      let current = 0;
+      setInterval(() => {
+        slides[current].classList.remove("active");
+        current = (current + 1) % slides.length;
+        slides[current].classList.add("active");
+      }, CONFIG.slideIntervalMs);
+    }
+    initSlideshow();
+
+    // MÉTÉO OPEN-METEO (gratuit, sans clé API)
+    const WMO = {
+      0: ["☀️", "Ensoleillé"], 1: ["🌤️", "Peu nuageux"], 2: ["⛅", "Partiellement nuageux"], 3: ["☁️", "Couvert"],
+      45: ["🌫️", "Brouillard"], 48: ["🌫️", "Brouillard givrant"],
+      51: ["🌦️", "Bruine légère"], 53: ["🌦️", "Bruine"], 55: ["🌧️", "Bruine dense"],
+      56: ["🌧️", "Bruine verglaçante"], 57: ["🌧️", "Bruine verglaçante dense"],
+      61: ["🌧️", "Pluie faible"], 63: ["🌧️", "Pluie modérée"], 65: ["🌧️", "Forte pluie"],
+      66: ["🌧️", "Pluie verglaçante"], 67: ["🌧️", "Forte pluie verglaçante"],
+      71: ["🌨️", "Neige faible"], 73: ["❄️", "Neige modérée"], 75: ["❄️", "Forte neige"], 77: ["🌨️", "Grains de neige"],
+      80: ["🌦️", "Averses faibles"], 81: ["🌧️", "Averses"], 82: ["🌧️", "Fortes averses"],
+      85: ["🌨️", "Averses de neige"], 86: ["❄️", "Fortes averses de neige"],
+      95: ["⛈️", "Orage"], 96: ["⛈️", "Orage et grêle"], 99: ["⛈️", "Orage et forte grêle"]
+    };
+
+    function addWeatherCard(parent, className, values) {
+      const card = document.createElement("div");
+      card.className = className;
+      values.forEach(({ className: childClass, text }) => {
+        const span = document.createElement("span");
+        if (childClass) span.className = childClass;
+        span.textContent = text;
+        card.appendChild(span);
+      });
+      parent.appendChild(card);
+    }
+
+    async function loadWeather() {
+      const descEl = document.getElementById("wDesc");
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.latitude}&longitude=${CONFIG.longitude}` +
+          `&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code` +
+          `&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timezone=auto`;
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error("Réponse météo indisponible");
+        const data = await response.json();
+
+        const currentCode = Number(data.current.weather_code);
+        const [icon, description] = WMO[currentCode] || ["🌡️", "Météo locale"];
+        document.getElementById("wIcon").textContent = icon;
+        document.getElementById("wTemp").textContent = `${Math.round(data.current.temperature_2m)}°`;
+        document.getElementById("wMinMax").textContent = `Min ${Math.round(data.daily.temperature_2m_min[0])}° · Max ${Math.round(data.daily.temperature_2m_max[0])}°`;
+        descEl.textContent = description;
+
+        const hourlyEl = document.getElementById("wHourly");
+        hourlyEl.replaceChildren();
+        const now = Date.now();
+        const slots = [];
+        for (let i = 0; i < data.hourly.time.length; i++) {
+          const slotDate = new Date(data.hourly.time[i]);
+          if (slotDate.getTime() >= now && slotDate.getTime() <= now + 12 * 60 * 60 * 1000) {
+            slots.push({ date: slotDate, temp: Math.round(data.hourly.temperature_2m[i]), code: Number(data.hourly.weather_code[i]) });
+          }
+        }
+        // 6 repères espacés régulièrement sur les 12 prochaines heures.
+        const picked = slots.filter((slot, index) => index % 2 === 0).slice(0, 6);
+        picked.forEach(slot => {
+          const [hourIcon] = WMO[slot.code] || ["🌡️"];
+          addWeatherCard(hourlyEl, "hour-card", [
+            { className: "h-time", text: slot.date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) },
+            { className: "h-icon", text: hourIcon },
+            { className: "h-temp", text: `${slot.temp}°` }
+          ]);
+        });
+        if (!picked.length) hourlyEl.textContent = "Prévisions horaires indisponibles.";
+
+        const weekEl = document.getElementById("wWeek");
+        weekEl.replaceChildren();
+        for (let i = 1; i < Math.min(6, data.daily.time.length); i++) {
+          const day = new Date(`${data.daily.time[i]}T12:00:00`);
+          const [dayIcon] = WMO[Number(data.daily.weather_code[i])] || ["🌡️"];
+          const label = day.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+          addWeatherCard(weekEl, "day-row", [
+            { className: "d-name", text: label },
+            { className: "d-icon", text: dayIcon },
+            { className: "d-temps", text: `${Math.round(data.daily.temperature_2m_min[i])}° / ${Math.round(data.daily.temperature_2m_max[i])}°` }
+          ]);
+        }
+      } catch (error) {
+        descEl.textContent = "Météo indisponible";
+        if (!document.getElementById("wHourly").children.length) document.getElementById("wHourly").textContent = "Connexion météo impossible.";
+        if (!document.getElementById("wWeek").children.length) document.getElementById("wWeek").textContent = "Prévisions indisponibles.";
+        console.warn("Météo :", error);
+      }
+    }
+    loadWeather();
+    setInterval(loadWeather, 30 * 60 * 1000);
+
+    // AGENDAS GOOGLE : réponse JSONP du Google Apps Script (pas de fetch CORS).
+    let calendarLoading = false;
+    let calendarScript = null;
+
+    function showCalendarMessage(message, isWarning = false) {
+      const list = document.getElementById("eventList");
+      list.replaceChildren();
+      const messageEl = document.createElement("div");
+      messageEl.className = isWarning ? "calendar-warning" : "empty-msg";
+      messageEl.textContent = message;
+      list.appendChild(messageEl);
+    }
+
+    function renderCalendarData(data) {
+      const list = document.getElementById("eventList");
+      list.replaceChildren();
+      if (!data || !data.ok && (!Array.isArray(data.events) || !data.events.length)) {
+        const details = data && Array.isArray(data.errors) && data.errors.length ? " Vérifiez les deux identifiants et les autorisations du compte Google." : "";
+        showCalendarMessage("Impossible de lire les agendas." + details, true);
+        return;
+      }
+
+      const events = Array.isArray(data.events) ? data.events.slice() : [];
+      events.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+      const visibleEvents = events.slice(0, CONFIG.maxEventsShown);
+      if (!visibleEvents.length) {
+        showCalendarMessage("Aucun événement à venir dans les 45 prochains jours.");
+      } else {
+        visibleEvents.forEach(event => {
+          const item = document.createElement("div");
+          item.className = `event-item ${event.sourceKey === "cal2" ? "cal2" : "cal1"}`;
+          const time = document.createElement("div");
+          time.className = "event-time";
+          let startDate;
+          if (event.allDay && event.date) startDate = new Date(`${event.date}T12:00:00`);
+          else startDate = new Date(event.start);
+          if (Number.isNaN(startDate.getTime())) return;
+          const dateText = startDate.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+          const timeText = event.allDay ? "Toute la journée" : startDate.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+          time.textContent = `${dateText} · ${timeText}`;
+          const summary = document.createElement("div");
+          summary.className = "event-summary";
+          summary.textContent = event.title || "Événement sans titre";
+          item.append(time, summary);
+          list.appendChild(item);
+        });
+      }
+
+      if (Array.isArray(data.errors) && data.errors.length) {
+        const warning = document.createElement("div");
+        warning.className = "calendar-warning";
+        warning.textContent = "Attention : au moins un agenda n’a pas pu être chargé. Vérifiez le partage et son identifiant.";
+        list.appendChild(warning);
+      }
+
+      const updated = document.getElementById("calendarUpdated");
+      updated.textContent = data.generatedAt
+        ? `Mis à jour à ${new Date(data.generatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`
+        : "";
+    }
+
+    window.dashboardCalendarCallback = function (data) {
+      calendarLoading = false;
+      renderCalendarData(data);
+      if (calendarScript) { calendarScript.remove(); calendarScript = null; }
+    };
+
+    function loadCalendars() {
+      const endpoint = (CONFIG.calendarEndpoint || "").trim();
+      if (!endpoint || endpoint.includes("COLLER_ICI")) {
+        showCalendarMessage("Il reste à coller l’URL de la Web App dans CONFIG.calendarEndpoint (voir le guide).", true);
+        return;
+      }
+      if (calendarLoading) return;
+      calendarLoading = true;
+      if (calendarScript) calendarScript.remove();
+
+      const separator = endpoint.includes("?") ? "&" : "?";
+      calendarScript = document.createElement("script");
+      calendarScript.src = `${endpoint}${separator}callback=dashboardCalendarCallback&_=${Date.now()}`;
+      calendarScript.async = true;
+      calendarScript.onerror = () => {
+        calendarLoading = false;
+        if (calendarScript) { calendarScript.remove(); calendarScript = null; }
+        showCalendarMessage("Connexion aux agendas impossible. Vérifiez l’URL de la Web App et son déploiement.", true);
+      };
+      calendarScript.onload = () => {
+        // Si le script se charge sans appeler le callback, l'URL ne renvoie probablement pas le bon contenu.
+        if (calendarLoading) {
+          calendarLoading = false;
+          showCalendarMessage("La réponse Google ne contient pas les données attendues. Vérifiez le déploiement du Code.gs.", true);
+        }
+      };
+      document.head.appendChild(calendarScript);
+    }
+
+    loadCalendars();
+    setInterval(loadCalendars, 15 * 60 * 1000);
+  </script>
+</body>
+</html>
